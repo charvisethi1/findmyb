@@ -1,0 +1,204 @@
+# Render Blueprint for FindMyB. Apply it in the Render Dashboard: New > Blueprint > pick this repo.
+# All services run in Singapore (closest Render region to India). Estimated cost: ~$50/month.
+# See docs/DEPLOY.md for steps and docs/DECISIONS.md D-014 for the reasoning.
+
+services:
+  # ---------------------------------------------------------------- public web app
+  - type: web
+    name: findmyb-web
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    rootDir: web
+    healthCheckPath: /
+    buildFilter:
+      paths: ["web/**"]
+    envVars:
+      - key: API_INTERNAL_URL # the /api/* proxy forwards here over the private network
+        fromService:
+          type: web
+          name: findmyb-api
+          property: hostport
+
+  # ---------------------------------------------------------------- API
+  - type: web
+    name: findmyb-api
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /livez
+    preDeployCommand: alembic upgrade head
+    buildFilter:
+      paths: ["backend/**", "data/**"]
+    envVars:
+      - key: ENV
+        value: prod
+      - key: TARGET_REGIONS
+        value: IN
+      - key: DATABASE_URL
+        fromDatabase:
+          name: findmyb-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: findmyb-kv
+          property: connectionString
+      - key: MEILI_URL
+        fromService:
+          type: pserv
+          name: findmyb-meilisearch
+          property: host
+      - key: MEILI_MASTER_KEY
+        fromService:
+          type: pserv
+          name: findmyb-meilisearch
+          envVarKey: MEILI_MASTER_KEY
+      - key: S3_ENDPOINT_URL
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          property: host
+      - key: S3_ACCESS_KEY
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          envVarKey: S3_ACCESS_KEY
+      - key: S3_SECRET_KEY
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          envVarKey: S3_SECRET_KEY
+      - key: TEMPORAL_ADDRESS
+        fromService:
+          type: pserv
+          name: findmyb-temporal
+          property: host
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: CRAWLER_USER_AGENT # e.g. FindMyBBot/0.1 (+https://findmyb-web.onrender.com/bot)
+        sync: false
+
+  # ---------------------------------------------------------------- crawl worker
+  - type: worker
+    name: findmyb-worker
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: findmyb-worker
+    buildFilter:
+      paths: ["backend/**", "data/**"]
+    envVars: # keep in sync with findmyb-api
+      - key: ENV
+        value: prod
+      - key: TARGET_REGIONS
+        value: IN
+      - key: DATABASE_URL
+        fromDatabase:
+          name: findmyb-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: findmyb-kv
+          property: connectionString
+      - key: MEILI_URL
+        fromService:
+          type: pserv
+          name: findmyb-meilisearch
+          property: host
+      - key: MEILI_MASTER_KEY
+        fromService:
+          type: pserv
+          name: findmyb-meilisearch
+          envVarKey: MEILI_MASTER_KEY
+      - key: S3_ENDPOINT_URL
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          property: host
+      - key: S3_ACCESS_KEY
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          envVarKey: S3_ACCESS_KEY
+      - key: S3_SECRET_KEY
+        fromService:
+          type: pserv
+          name: findmyb-objectstore
+          envVarKey: S3_SECRET_KEY
+      - key: TEMPORAL_ADDRESS
+        fromService:
+          type: pserv
+          name: findmyb-temporal
+          property: host
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: CRAWLER_USER_AGENT # e.g. FindMyBBot/0.1 (+https://findmyb-web.onrender.com/bot)
+        sync: false
+
+  # ---------------------------------------------------------------- private services
+  - type: pserv
+    name: findmyb-meilisearch
+    runtime: image
+    image:
+      url: docker.io/getmeili/meilisearch:v1.60
+    region: singapore
+    plan: 0.5c-512mb
+    envVars:
+      - key: MEILI_MASTER_KEY
+        generateValue: true
+      - key: MEILI_ENV
+        value: production
+      - key: MEILI_NO_ANALYTICS
+        value: "true"
+    disk:
+      name: meili-data
+      mountPath: /meili_data
+      sizeGB: 1
+
+  - type: pserv
+    name: findmyb-temporal
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    rootDir: infra/temporal
+    disk:
+      name: temporal-data
+      mountPath: /data
+      sizeGB: 1
+
+  - type: pserv
+    name: findmyb-objectstore
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    rootDir: infra/objectstore
+    envVars:
+      - key: S3_ACCESS_KEY
+        generateValue: true
+      - key: S3_SECRET_KEY
+        generateValue: true
+    disk:
+      name: object-data
+      mountPath: /data
+      sizeGB: 5
+
+  # ---------------------------------------------------------------- cache / rate limits
+  - type: keyvalue
+    name: findmyb-kv
+    region: singapore
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # private network only
+
+databases:
+  - name: findmyb-db
+    region: singapore
+    plan: 0.1c-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: [] # private network only

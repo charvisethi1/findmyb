@@ -1,0 +1,10 @@
+# Root build context (backend image). The web image uses web/.dockerignore.
+.git
+.env
+web/
+**/.venv
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+data/cache/

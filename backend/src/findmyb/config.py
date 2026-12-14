@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Dev-only defaults. Settings refuses to load them when ENV != "dev".
@@ -85,6 +85,30 @@ class Settings(BaseSettings):
         if isinstance(v, str):
             return [r.strip().upper() for r in v.split(",") if r.strip()]
         return v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _asyncpg_driver(cls, v: object) -> object:
+        # Hosts like Render hand out postgres:// or postgresql:// URLs; we need the asyncpg driver.
+        if isinstance(v, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+asyncpg://" + v.removeprefix(prefix)
+        return v
+
+    @field_validator("meili_url", "s3_endpoint_url", mode="before")
+    @classmethod
+    def _http_service_url(cls, v: object, info: ValidationInfo) -> object:
+        # Accept a bare private-network host ("meilisearch-abc") and add scheme + default port.
+        if isinstance(v, str) and v and "://" not in v:
+            port = {"meili_url": 7700, "s3_endpoint_url": 9000}[str(info.field_name)]
+            return f"http://{v}" if ":" in v else f"http://{v}:{port}"
+        return v
+
+    @field_validator("temporal_address", mode="before")
+    @classmethod
+    def _temporal_port(cls, v: object) -> object:
+        return f"{v}:7233" if isinstance(v, str) and v and ":" not in v else v
 
     @model_validator(mode="after")
     def _no_dev_secrets_outside_dev(self) -> Settings:

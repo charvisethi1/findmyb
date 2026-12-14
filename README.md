@@ -13,7 +13,7 @@ Business discovery platform for Delhi NCR (region configurable):
 make up          # docker compose up -d --build (creates .env from .env.example)
 make health      # every backing service should report "ok"
 open http://localhost:3000   # web app
-open http://localhost:8000/docs   # API docs
+open http://localhost:8000/docs   # API docs (the web app proxies /api/* to it)
 open http://localhost:8233   # Temporal UI
 ```
 
@@ -38,6 +38,10 @@ Named areas live in `data/areas.yaml`; others are geocoded via Nominatim (rate-l
 | meilisearch | 7700 | keyword search |
 | objectstore | 9000 | S3-compatible storage (SeaweedFS) for raw HTML snapshots |
 | temporal | 7233 / 8233 | workflow engine / UI |
+
+## Deploying
+
+Production runs on Render from [`render.yaml`](render.yaml); every push to `main` redeploys. Setup and costs: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Development
 

@@ -20,3 +20,15 @@ def test_dev_secrets_rejected_outside_dev(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("ENV", "prod")
     with pytest.raises(ValueError, match="admin_password"):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_render_style_values_are_normalized(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@dpg-x-a:5432/db")
+    monkeypatch.setenv("MEILI_URL", "meilisearch-abc")
+    monkeypatch.setenv("S3_ENDPOINT_URL", "objectstore-abc:9000")
+    monkeypatch.setenv("TEMPORAL_ADDRESS", "temporal-abc")
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert s.database_url == "postgresql+asyncpg://u:p@dpg-x-a:5432/db"
+    assert s.meili_url == "http://meilisearch-abc:7700"
+    assert s.s3_endpoint_url == "http://objectstore-abc:9000"
+    assert s.temporal_address == "temporal-abc:7233"

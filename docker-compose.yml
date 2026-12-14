@@ -2,7 +2,9 @@
 name: findmyb
 
 x-backend: &backend
-  build: ./backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
   env_file: .env
   environment:
     DATA_DIR: /data
@@ -53,24 +55,20 @@ services:
       interval: 5s
       retries: 20
 
-  # S3-compatible object storage (SeaweedFS; MinIO no longer ships images — see D-003).
+  # S3-compatible object storage (SeaweedFS; MinIO no longer ships images, D-003).
   objectstore:
-    image: chrislusf/seaweedfs:latest
-    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=256"]
+    build: ./infra/objectstore
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
-    entrypoint: ["/bin/sh", "-c", "mkdir -p /etc/seaweedfs && printf '{\"identities\":[{\"name\":\"app\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"Write\",\"List\",\"Tagging\"]}]}' \"$$S3_ACCESS_KEY\" \"$$S3_SECRET_KEY\" > /etc/seaweedfs/s3.json && exec /entrypoint.sh \"$$@\"", "--"]
     ports: ["9000:9000"]
     volumes: [objdata:/data]
 
   # Temporal dev server (SQLite-backed, includes Web UI on :8233). See D-005.
   temporal:
-    image: temporalio/temporal:latest
-    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
+    build: ./infra/temporal
     ports: ["7233:7233", "8233:8233"]
     volumes: [temporaldata:/data]
-    user: root
     healthcheck:
       test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "localhost:7233"]
       interval: 5s
@@ -105,11 +103,10 @@ services:
       redis: { condition: service_healthy }
 
   web:
-    build:
-      context: ./web
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    build: ./web
     ports: ["3000:3000"]
+    environment:
+      API_INTERNAL_URL: http://api:8000  # server-side proxy target (same as Render's private network)
     restart: unless-stopped
     depends_on:
       api: { condition: service_healthy }

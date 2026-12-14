@@ -70,3 +70,11 @@ Business websites are always fetched with robots.txt enforced.
 
 ## D-013: Bootstrap tiles and checkpoints
 The area is split into geohash-6 cells (about 1.2 × 0.6 km), and each cell is one Overpass query and one checkpoint. A tile's records and its `tiles_done` entry commit in the same transaction. A crash therefore loses at most one tile of work, and resuming repeats nothing. The workflow ID is `bootstrap-<area-slug>`, so re-running the command attaches to a crawl that's in flight, or resumes a failed one. A completed bootstrap is not repeated unless `--force` is given.
+
+## D-014: Hosting on Render (supersedes the local-only default in D-010)
+**Decided by:** product owner, 2026-12-14.
+- **Blueprint:** `render.yaml`, in Singapore (the closest region to India). The cheapest paid plan everywhere comes to about $50/month; see `docs/DEPLOY.md`.
+- **API access:** the browser calls the web app's own `/api/*`, and a Next.js route handler forwards to the API over the private network (`API_INTERNAL_URL`). There's no CORS, no public API URL baked into the client, and the API could be made private later.
+- **Self-hosted pieces:** Temporal, Meilisearch and SeaweedFS run as private services with disks, so the stack has no third-party accounts besides Render. Each can be swapped for a managed service (Temporal Cloud, Meilisearch Cloud, R2/S3) by changing environment variables.
+- **Shared images:** compose and Render use the same images (`infra/temporal`, `infra/objectstore`, and the backend built from the repo root so `data/` is included), so local runs match production.
+- **Connection values:** settings accept what Render provides (`postgresql://` URLs, bare private hostnames) and add the asyncpg driver, scheme and default ports.
