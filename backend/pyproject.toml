@@ -1,0 +1,68 @@
+[project]
+name = "findmyb"
+version = "0.1.0"
+description = "Business discovery platform: crawler, categorizer and feed API"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.115",
+    "geoalchemy2>=0.21.0",
+    "httpx>=0.29.0",
+    "pgvector>=0.5.1",
+    "prometheus-client>=0.26.0",
+    "protego>=0.7.0",
+    "pydantic-settings>=2.16.4",
+    "redis>=5",
+    "sqlalchemy[asyncio]>=2.0",
+    "structlog>=26.1.0",
+    "temporalio>=1.38.0",
+    "typer>=0.29.3",
+    "uvicorn[standard]>=0.57.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+]
+
+[project.scripts]
+findmyb = "findmyb.cli:app"
+findmyb-worker = "findmyb.workflows.worker:main"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "ASYNC", "RUF", "SIM", "PTH", "BLE"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+"alembic/**" = ["N", "E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["findmyb"]
+
+[[tool.mypy.overrides]]
+module = ["geoalchemy2.*", "pgvector.*", "protego.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+testpaths = ["tests"]
+markers = ["e2e: needs docker services or local fixture servers"]

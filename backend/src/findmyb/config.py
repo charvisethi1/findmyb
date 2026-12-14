@@ -1,0 +1,93 @@
+"""Application settings, loaded only from environment variables / `.env`."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Annotated
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# Dev-only defaults. Settings refuses to load them when ENV != "dev".
+_DEV_SECRETS = {
+    "meili_master_key": "dev-master-key-change-me",
+    "s3_secret_key": "findmyb-secret",
+    "admin_password": "change-me",
+}
+
+# Embedding vector size is fixed at migration time (see docs/DECISIONS.md, D-004).
+EMBEDDING_DIM = 384
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    env: str = "dev"
+    log_level: str = "INFO"
+
+    # --- Storage -------------------------------------------------------------
+    database_url: str = "postgresql+asyncpg://findmyb:findmyb@localhost:5432/findmyb"
+    redis_url: str = "redis://localhost:6379/0"
+    meili_url: str = "http://localhost:7700"
+    meili_master_key: str = _DEV_SECRETS["meili_master_key"]
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_access_key: str = "findmyb"
+    s3_secret_key: str = _DEV_SECRETS["s3_secret_key"]
+    s3_bucket_snapshots: str = "snapshots"
+    snapshot_retention: int = 3
+
+    # --- Orchestration -------------------------------------------------------
+    temporal_address: str = "localhost:7233"
+    temporal_namespace: str = "default"
+    temporal_task_queue: str = "findmyb-crawl"
+
+    # --- Region --------------------------------------------------------------
+    target_regions: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["IN"])
+    default_area: str = "Connaught Place, Delhi"
+
+    # --- Crawling politeness -------------------------------------------------
+    crawler_user_agent: str = "FindMyBBot/0.1 (+http://localhost:3000/bot)"
+    crawler_rate_per_domain: float = 1.0  # requests per second per domain
+    crawler_max_retries: int = 4
+    crawler_timeout_s: float = 20.0
+    crawler_max_bytes: int = 5_000_000
+
+    # --- Adaptive refresh (D-006) --------------------------------------------
+    refresh_base_interval_site_s: int = 7 * 86400
+    refresh_base_interval_osm_s: int = 86400
+    refresh_min_interval_s: int = 86400
+    refresh_max_interval_s: int = 30 * 86400
+    refresh_shrink_factor: float = 0.5
+    refresh_grow_factor: float = 1.5
+    refresh_shop_priority_boost: float = 2.0
+    refresh_change_rate_alpha: float = 0.3
+
+    # --- Feature flags -------------------------------------------------------
+    enable_common_crawl: bool = False
+    enable_places_api: bool = False
+    llm_provider: str = "none"  # none | anthropic | openai | ollama | fake (D-002)
+    llm_model: str = ""
+
+    # --- Admin ---------------------------------------------------------------
+    admin_user: str = "admin"
+    admin_password: str = _DEV_SECRETS["admin_password"]
+
+    @field_validator("target_regions", mode="before")
+    @classmethod
+    def _split_regions(cls, v: object) -> object:
+        if isinstance(v, str):
+            return [r.strip().upper() for r in v.split(",") if r.strip()]
+        return v
+
+    @model_validator(mode="after")
+    def _no_dev_secrets_outside_dev(self) -> Settings:
+        if self.env != "dev":
+            leaked = [k for k, v in _DEV_SECRETS.items() if getattr(self, k) == v or "change-me" in getattr(self, k)]
+            if leaked:
+                raise ValueError(f"set real values for {leaked} in .env when ENV={self.env}")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
