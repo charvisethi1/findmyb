@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import Field, field_validator, model_validator
@@ -44,6 +45,12 @@ class Settings(BaseSettings):
     # --- Region --------------------------------------------------------------
     target_regions: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["IN"])
     default_area: str = "Connaught Place, Delhi"
+    # Repo-level data/ (taxonomy, areas, seed). In containers it is mounted at /data.
+    data_dir: Path = Path(__file__).resolve().parents[3] / "data"
+
+    # --- Official APIs (usage policies apply instead of robots.txt, D-012) ---
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
 
     # --- Crawling politeness -------------------------------------------------
     crawler_user_agent: str = "FindMyBBot/0.1 (+http://localhost:3000/bot)"

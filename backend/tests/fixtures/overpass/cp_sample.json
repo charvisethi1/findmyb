@@ -1,0 +1,19 @@
+{
+  "version": 0.6,
+  "elements": [
+    {"type": "node", "id": 1001, "lat": 28.6315, "lon": 77.2167, "version": 4,
+     "tags": {"name": "Wenger's", "shop": "bakery", "phone": "+91 11 2332 4403", "website": "wengers.in",
+              "opening_hours": "Mo-Su 10:30-20:00", "addr:street": "A Block", "addr:housenumber": "A-16",
+              "addr:city": "New Delhi", "addr:postcode": "110001"}},
+    {"type": "way", "id": 2002, "center": {"lat": 28.6322, "lon": 77.2190}, "version": 2,
+     "tags": {"name": "Saravana Bhavan", "amenity": "restaurant", "cuisine": "south_indian",
+              "contact:phone": "011 2334 7755; 9811122233", "contact:instagram": "instagram.com/saravanabhavan",
+              "website": "https://www.facebook.com/saravanabhavan"}},
+    {"type": "node", "id": 3003, "lat": 28.6301, "lon": 77.2201, "tags": {"name": "Bench", "amenity": "bench"}},
+    {"type": "node", "id": 4004, "lat": 28.6303, "lon": 77.2205, "tags": {"amenity": "cafe"}},
+    {"type": "node", "id": 5005, "lat": 28.6309, "lon": 77.2211, "version": 1,
+     "tags": {"name": "Old Shop", "shop": "clothes", "disused": "yes"}},
+    {"type": "node", "id": 1001, "lat": 28.6315, "lon": 77.2167, "version": 4,
+     "tags": {"name": "Wenger's", "shop": "bakery"}}
+  ]
+}

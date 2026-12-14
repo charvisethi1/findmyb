@@ -1,0 +1,22 @@
+# Named crawl areas. Bounding boxes are [south, west, north, east] (WGS84), drawn
+# generously around each market. Any area not listed here is geocoded via Nominatim;
+# `AREA="bbox:s,w,n,e"` is also accepted.
+IN:
+  connaught-place-delhi:
+    names: ["connaught place", "connaught place, delhi", "cp", "rajiv chowk"]
+    bbox: [28.6250, 77.2105, 28.6380, 77.2240]
+  khan-market-delhi:
+    names: ["khan market", "khan market, delhi"]
+    bbox: [28.5985, 77.2245, 28.6025, 77.2300]
+  hauz-khas-delhi:
+    names: ["hauz khas", "hauz khas, delhi", "hauz khas village"]
+    bbox: [28.5470, 77.1880, 28.5600, 77.2080]
+  lajpat-nagar-delhi:
+    names: ["lajpat nagar", "lajpat nagar, delhi"]
+    bbox: [28.5640, 77.2340, 28.5720, 77.2440]
+  sarojini-nagar-delhi:
+    names: ["sarojini nagar", "sarojini nagar, delhi"]
+    bbox: [28.5740, 77.1940, 28.5795, 77.2010]
+  cyber-hub-gurugram:
+    names: ["cyber hub", "cyberhub", "cyber hub, gurugram", "dlf cyber city"]
+    bbox: [28.4930, 77.0860, 28.4980, 77.0920]

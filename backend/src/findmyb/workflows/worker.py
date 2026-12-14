@@ -10,6 +10,8 @@ from temporalio.worker import Worker
 
 from findmyb.config import get_settings
 from findmyb.logging import configure_logging, get_logger
+from findmyb.workflows.bootstrap import BootstrapActivities, BootstrapWorkflow
+from findmyb.workflows.deps import build_deps
 from findmyb.workflows.ping import PingWorkflow, ping_activity
 
 log = get_logger(__name__)
@@ -30,14 +32,20 @@ async def run() -> None:
     configure_logging(settings.log_level)
     start_http_server(9100)  # Prometheus scrape endpoint for worker metrics
     client = await _connect(settings.temporal_address, settings.temporal_namespace)
+    deps = build_deps(settings)
+    boot = BootstrapActivities(deps)
     worker = Worker(
         client,
         task_queue=settings.temporal_task_queue,
-        workflows=[PingWorkflow],
-        activities=[ping_activity],
+        workflows=[PingWorkflow, BootstrapWorkflow],
+        activities=[ping_activity, boot.plan, boot.crawl_tile, boot.finish],
+        max_concurrent_activities=8,
     )
     log.info("worker_started", task_queue=settings.temporal_task_queue)
-    await worker.run()
+    try:
+        await worker.run()
+    finally:
+        await deps.aclose()
 
 
 def main() -> None:

@@ -10,9 +10,11 @@ dependencies = [
     "geoalchemy2>=0.21.0",
     "httpx>=0.29.0",
     "pgvector>=0.5.1",
+    "phonenumbers>=9.0.45",
     "prometheus-client>=0.26.0",
     "protego>=0.7.0",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
     "redis>=5",
     "sqlalchemy[asyncio]>=2.0",
     "structlog>=26.1.0",
@@ -27,10 +29,12 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fakeredis[lua]>=2.41.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.7",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [project.scripts]
@@ -64,5 +68,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
-markers = ["e2e: needs docker services or local fixture servers"]
+markers = [
+  "e2e: needs the full docker compose stack",
+  "db: needs Postgres from docker compose (skipped if unreachable)",
+]

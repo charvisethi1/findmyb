@@ -4,6 +4,10 @@ name: findmyb
 x-backend: &backend
   build: ./backend
   env_file: .env
+  environment:
+    DATA_DIR: /data
+  volumes:
+    - ./data:/data:ro
   restart: unless-stopped
   depends_on:
     postgres: { condition: service_healthy }

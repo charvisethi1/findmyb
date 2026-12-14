@@ -5,7 +5,7 @@ Business discovery platform for Delhi NCR (region configurable):
 - **Ingestion engine:** discovers businesses from OpenStreetMap and their websites, normalizes and dedupes them, sorts them into categories, then keeps them fresh with adaptive incremental crawls.
 - **Consumer app:** a mobile-first vertical feed, search, contact links and buy links.
 
-> Status: milestone 1 of 10 (scaffold). A full README with an architecture diagram arrives in milestone 10.
+> Status: milestone 2 of 10 (OSM bootstrap crawl). A full README with an architecture diagram arrives in milestone 10.
 
 ## Quick start
 
@@ -16,6 +16,15 @@ open http://localhost:3000   # web app
 open http://localhost:8000/docs   # API docs
 open http://localhost:8233   # Temporal UI
 ```
+
+## Crawling an area
+
+```bash
+make crawl-bootstrap AREA="Connaught Place, Delhi"   # resumable; re-run to resume after a crash
+make crawl-bootstrap AREA="bbox:28.55,77.19,28.56,77.21"
+```
+
+Named areas live in `data/areas.yaml`; others are geocoded via Nominatim (rate-limited).
 
 ## Services
 

@@ -60,3 +60,13 @@ The product owner did not choose, so these are the suggested defaults:
 
 ## D-011: Google Places data is never cached
 Google's terms only allow storing `place_id` long term. When `ENABLE_PLACES_API=true`, we store `place_id` and fetch the other fields live. Foursquare fields are stored only where its licence allows.
+
+## D-012: Official APIs follow their usage policies, not robots.txt
+robots.txt governs crawlers of web pages. Overpass and Nominatim publish robots.txt files that disallow `/api/` for indexers, alongside separate API usage policies for clients. For those APIs the fetcher skips robots.txt and enforces each policy instead:
+- **Overpass:** one query at a time, at least 2 s apart, backoff starting at 15 s on 429/5xx, well under 10k queries a day. `OVERPASS_URL` switches to another instance or a self-hosted one.
+- **Nominatim:** at most 1 req/s, an identifying User-Agent, and no bulk geocoding. Known areas come from `data/areas.yaml`, so geocoding is rarely needed.
+
+Business websites are always fetched with robots.txt enforced.
+
+## D-013: Bootstrap tiles and checkpoints
+The area is split into geohash-6 cells (about 1.2 × 0.6 km), and each cell is one Overpass query and one checkpoint. A tile's records and its `tiles_done` entry commit in the same transaction. A crash therefore loses at most one tile of work, and resuming repeats nothing. The workflow ID is `bootstrap-<area-slug>`, so re-running the command attaches to a crawl that's in flight, or resumes a failed one. A completed bootstrap is not repeated unless `--force` is given.
