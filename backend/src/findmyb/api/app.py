@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from findmyb.config import get_settings
-from findmyb.health import check_all
+from findmyb.health import DISABLED, check_all
 from findmyb.logging import configure_logging
 
 
@@ -23,7 +23,7 @@ def create_app() -> FastAPI:
     @app.get("/health")
     async def health() -> JSONResponse:
         checks = await check_all(settings)
-        healthy = all(v == "ok" for v in checks.values())
+        healthy = all(v in ("ok", DISABLED) for v in checks.values())
         return JSONResponse({"status": "ok" if healthy else "degraded", "checks": checks}, 200 if healthy else 503)
 
     @app.get("/metrics", include_in_schema=False)

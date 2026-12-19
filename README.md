@@ -41,7 +41,7 @@ Named areas live in `data/areas.yaml`; others are geocoded via Nominatim (rate-l
 
 ## Deploying
 
-Production runs on Render from [`render.yaml`](render.yaml); every push to `main` redeploys. Setup and costs: [docs/DEPLOY.md](docs/DEPLOY.md).
+Production runs on Render from [`render.yaml`](render.yaml); every push to `main` redeploys. Setup and costs: [docs/DEPLOY.md](docs/DEPLOY.md). A free, no-card split (Render web, Supabase, Hugging Face): [docs/DEPLOY-FREE.md](docs/DEPLOY-FREE.md).
 
 ## Development
 

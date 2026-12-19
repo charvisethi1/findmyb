@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
@@ -16,6 +17,16 @@ _DEV_SECRETS = {
     "admin_password": "change-me",
 }
 
+# Optional services and the setting that switches each one on.
+_SERVICE_SETTING = {
+    "redis": "redis_url",
+    "meilisearch": "meili_url",
+    "objectstore": "s3_endpoint_url",
+    "temporal": "temporal_address",
+}
+# Dev secrets that belong to an optional service.
+_SECRET_OWNER = {"meili_master_key": "meilisearch", "s3_secret_key": "objectstore"}
+
 # Embedding vector size is fixed at migration time (see docs/DECISIONS.md, D-004).
 EMBEDDING_DIM = 384
 
@@ -27,6 +38,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # --- Storage -------------------------------------------------------------
+    # REDIS_URL, MEILI_URL, S3_ENDPOINT_URL and TEMPORAL_ADDRESS may be set to "" to switch that
+    # service off (free-tier deploys, docs/DEPLOY-FREE.md). The API then starts and /health skips it.
     database_url: str = "postgresql+asyncpg://findmyb:findmyb@localhost:5432/findmyb"
     redis_url: str = "redis://localhost:6379/0"
     meili_url: str = "http://localhost:7700"
@@ -89,11 +102,15 @@ class Settings(BaseSettings):
     @field_validator("database_url", mode="before")
     @classmethod
     def _asyncpg_driver(cls, v: object) -> object:
-        # Hosts like Render hand out postgres:// or postgresql:// URLs; we need the asyncpg driver.
+        # Hosts like Render and Supabase hand out postgres:// or postgresql:// URLs; we need the asyncpg
+        # driver. asyncpg takes `ssl=` rather than libpq's `sslmode=`, so translate that query param too.
         if isinstance(v, str):
             for prefix in ("postgres://", "postgresql://"):
                 if v.startswith(prefix):
-                    return "postgresql+asyncpg://" + v.removeprefix(prefix)
+                    v = "postgresql+asyncpg://" + v.removeprefix(prefix)
+                    break
+            if v.startswith("postgresql+asyncpg://"):
+                v = re.sub(r"([?&])sslmode=", r"\1ssl=", v)
         return v
 
     @field_validator("meili_url", "s3_endpoint_url", mode="before")
@@ -110,10 +127,17 @@ class Settings(BaseSettings):
     def _temporal_port(cls, v: object) -> object:
         return f"{v}:7233" if isinstance(v, str) and v and ":" not in v else v
 
+    def enabled(self, service: str) -> bool:
+        """Whether an optional backing service is configured ("" switches it off)."""
+        return bool(getattr(self, _SERVICE_SETTING[service]))
+
     @model_validator(mode="after")
     def _no_dev_secrets_outside_dev(self) -> Settings:
         if self.env != "dev":
-            leaked = [k for k, v in _DEV_SECRETS.items() if getattr(self, k) == v or "change-me" in getattr(self, k)]
+            # A secret only matters when the service that uses it is switched on.
+            owner = _SECRET_OWNER
+            active = {k: v for k, v in _DEV_SECRETS.items() if k not in owner or self.enabled(owner[k])}
+            leaked = [k for k, v in active.items() if getattr(self, k) == v or "change-me" in getattr(self, k)]
             if leaked:
                 raise ValueError(f"set real values for {leaked} in .env when ENV={self.env}")
         return self
