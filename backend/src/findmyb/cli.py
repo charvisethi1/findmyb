@@ -9,17 +9,17 @@ from typing import Any
 import typer
 
 from findmyb.config import get_settings
-from findmyb.health import check_all
+from findmyb.health import DISABLED, check_all
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
 
 @app.command()
 def health() -> None:
-    """Check every backing service and exit non-zero if any is down."""
+    """Check every backing service and exit non-zero if any switched-on service is down."""
     checks = asyncio.run(check_all(get_settings()))
     typer.echo(json.dumps(checks, indent=2))
-    if any(v != "ok" for v in checks.values()):
+    if any(v not in ("ok", DISABLED) for v in checks.values()):
         raise typer.Exit(1)
 
 

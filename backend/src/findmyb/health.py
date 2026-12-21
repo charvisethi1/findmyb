@@ -59,8 +59,17 @@ PROBES: dict[str, Probe] = {
 }
 
 
+# Postgres is always required; the rest can be switched off (Settings.enabled).
+OPTIONAL = frozenset({"redis", "meilisearch", "objectstore", "temporal"})
+DISABLED = "disabled"
+
+
 async def check_all(settings: Settings, timeout_s: float = 5.0) -> dict[str, str]:
+    """Probe every dependency. Switched-off services report "disabled" and count as healthy."""
+
     async def run(name: str, probe: Probe) -> tuple[str, str]:
+        if name in OPTIONAL and not settings.enabled(name):
+            return name, DISABLED
         try:
             await asyncio.wait_for(probe(settings), timeout=timeout_s)
             return name, "ok"
